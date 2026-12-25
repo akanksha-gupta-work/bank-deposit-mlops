@@ -11,7 +11,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Copy only the files the API needs
-COPY app.py model.joblib model_metadata.json ./
+COPY app.py home.html model.joblib model_metadata.json ./
 
 # Run as a non-root user
 RUN useradd --create-home appuser

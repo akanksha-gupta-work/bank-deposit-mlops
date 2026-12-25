@@ -6,6 +6,7 @@ from typing import Literal
 import joblib
 import pandas as pd
 from fastapi import FastAPI
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 # Load the full pipeline (preprocessing + Random Forest) once at startup
@@ -52,6 +53,12 @@ class Prediction(BaseModel):
     probability_yes: float
     decision: Literal["yes", "no"]
     threshold: float
+
+
+@app.get("/", include_in_schema=False)
+def home():
+    """Home page with a form that calls /predict."""
+    return FileResponse("home.html")
 
 
 @app.get("/health")

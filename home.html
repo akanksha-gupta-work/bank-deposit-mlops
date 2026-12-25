@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bank Term Deposit Prediction</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f5f6f4; --card:#fff; --ink:#1c2622; --soft:#5a6761; --line:#d5dbd7; --accent:#0b6b4f; --on:#fff; --no:#8a4b12; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#121715; --card:#1b2220; --ink:#e8eeeb; --soft:#a0ada7; --line:#34403b; --accent:#5cc9a2; --on:#0c1512; --no:#e8a765; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui, "Segoe UI", sans-serif; }
+  main { max-width:900px; margin:0 auto; padding:40px 20px 60px; }
+  h1 { font-size:2rem; line-height:1.2; margin:0 0 8px; }
+  h2 { font-size:1.05rem; margin:0 0 14px; }
+  p { margin:0; } .soft { color:var(--soft); }
+  .intro { max-width:62ch; margin-bottom:24px; }
+  section, .result { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:20px; margin-bottom:16px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:14px; }
+  label { display:block; font-size:.88rem; color:var(--soft); }
+  input, select { width:100%; margin-top:4px; padding:9px 10px; font:inherit; color:var(--ink); background:var(--bg); border:1px solid var(--line); border-radius:6px; }
+  button { font:inherit; font-weight:600; padding:12px 22px; border-radius:6px; cursor:pointer; border:0; background:var(--accent); color:var(--on); }
+  button:disabled { opacity:.6; cursor:wait; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .result { margin-top:16px; } .result strong { display:block; font-size:1.5rem; line-height:1.3; }
+  .yes strong { color:var(--accent); } .no strong { color:var(--no); }
+  .bar { position:relative; height:12px; background:var(--line); border-radius:6px; margin:16px 0 8px; }
+  .fill { height:100%; border-radius:6px; background:var(--accent); } .no .fill { background:var(--no); }
+  .mark { position:absolute; top:-5px; width:2px; height:22px; background:var(--ink); }
+  footer { margin-top:28px; font-size:.9rem; } a { color:var(--accent); }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Will this customer open a term deposit?</h1>
+  <p class="soft intro">Describe a bank customer and the model scores how promising they are, so the bank knows who to call first.</p>
+  <form id="form">
+    <section><h2>Customer</h2><div class="grid" id="customer"></div></section>
+    <section><h2>This campaign</h2><div class="grid" id="campaign"></div></section>
+    <section><h2>Previous campaign</h2><div class="grid" id="previous"></div></section>
+    <section><h2>Economy at the time of the call</h2><div class="grid" id="economy"></div></section>
+    <button id="go">Predict</button>
+  </form>
+  <div id="result" class="result" role="status" hidden></div>
+  <footer class="soft">Random forest trained on 3,295 customers (tested on 824 more) from a bank marketing campaign, served with FastAPI. Demo only, not financial advice. <a href="/docs">API documentation</a></footer>
+</main>
+<script>
+const YN = ["no", "yes", "unknown"];
+// [column name, label, options or number settings, default]
+const FIELDS = {
+  customer: [
+    ["age", "Age", {min:17, max:100, step:1}, 40],
+    ["job", "Job", ["admin.","blue-collar","entrepreneur","housemaid","management","retired","self-employed","services","student","technician","unemployed","unknown"], "admin."],
+    ["marital", "Marital status", ["single","married","divorced","unknown"], "married"],
+    ["education", "Education", ["illiterate","basic.4y","basic.6y","basic.9y","high.school","professional.course","university.degree","unknown"], "university.degree"],
+    ["default", "Credit in default?", YN, "no"],
+    ["housing", "Housing loan?", YN, "yes"],
+    ["loan", "Personal loan?", YN, "no"]],
+  campaign: [
+    ["contact", "Phone type", ["cellular","telephone"], "cellular"],
+    ["month", "Month of call", ["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"], "may"],
+    ["day_of_week", "Day of call", ["mon","tue","wed","thu","fri"], "tue"],
+    ["campaign", "Calls in this campaign", {min:1, step:1}, 1]],
+  previous: [
+    ["poutcome", "Result last time", ["nonexistent","failure","success"], "nonexistent"],
+    ["previous", "Earlier contacts", {min:1, step:1}, 1],
+    ["pdays", "Days since last contact (blank if unknown)", {min:0, max:998, step:1, optional:true}, ""]],
+  economy: [
+    ["euribor3m", "Euribor 3-month rate (%)", {step:"any"}, 4.857],
+    ["emp.var.rate", "Employment change rate", {step:"any"}, 1.1],
+    ["cons.price.idx", "Consumer price index", {step:"any"}, 93.994],
+    ["cons.conf.idx", "Consumer confidence index", {step:"any"}, -36.4],
+    ["nr.employed", "Employees (thousands)", {step:"any"}, 5191]]
+};
+const NAMES = {"nonexistent":"never contacted", "failure":"said no", "success":"said yes"};
+const inputs = {};
+for (const [group, fields] of Object.entries(FIELDS)) for (const [name, text, spec, value] of fields) {
+  const label = document.createElement("label");
+  label.textContent = text;
+  const el = document.createElement(Array.isArray(spec) ? "select" : "input");
+  if (Array.isArray(spec)) for (const o of spec) el.add(new Option(NAMES[o] || o.replace(/\.$/, "").replace(".", " "), o));
+  else { el.type = "number"; el.required = !spec.optional; for (const k of ["min","max","step"]) if (k in spec) el[k] = spec[k]; }
+  el.value = value;
+  label.append(el);
+  document.getElementById(group).append(label);
+  inputs[name] = el;
+}
+function syncPrevious() {
+  const never = inputs.poutcome.value === "nonexistent";
+  for (const n of ["previous", "pdays"]) { inputs[n].disabled = never; inputs[n].parentElement.hidden = never; }
+}
+inputs.poutcome.addEventListener("change", syncPrevious);
+syncPrevious();
+
+const result = document.getElementById("result"), go = document.getElementById("go");
+function show(cls, title, text, p, threshold) {
+  result.className = "result " + cls;
+  result.replaceChildren();
+  const strong = document.createElement("strong"); strong.textContent = title; result.append(strong);
+  if (p !== undefined) {
+    const bar = document.createElement("div"), fill = document.createElement("div"), mark = document.createElement("div");
+    bar.className = "bar"; fill.className = "fill"; mark.className = "mark";
+    fill.style.width = p * 100 + "%"; mark.style.left = threshold * 100 + "%";
+    bar.append(fill, mark); result.append(bar);
+  }
+  const para = document.createElement("p"); para.className = "soft"; para.textContent = text; result.append(para);
+  result.hidden = false;
+  result.scrollIntoView({block: "nearest"});
+}
+document.getElementById("form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const data = {};
+  for (const [name, el] of Object.entries(inputs)) data[name] = el.type === "number" ? Number(el.value) : el.value;
+  // The training data uses pdays = 999 for "not contacted before / unknown"
+  if (data.poutcome === "nonexistent") { data.previous = 0; data.pdays = 999; }
+  else if (inputs.pdays.value === "") data.pdays = 999;
+  go.disabled = true; go.textContent = "Predicting…";
+  try {
+    const response = await fetch("/predict", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(data)});
+    if (!response.ok) throw new Error("status " + response.status);
+    const r = await response.json(), pct = (r.probability_yes * 100).toFixed(1), cut = (r.threshold * 100).toFixed(0);
+    show(r.decision, r.decision === "yes" ? "Yes, call this customer" : "No, don't prioritise this customer",
+      `Model score: ${pct}%. The bank calls customers who score ${cut}% or more (the line on the bar).`, r.probability_yes, r.threshold);
+  } catch (e) {
+    show("no", "The prediction didn't work", "Check the values and try again. If the demo was asleep, the second try usually works.");
+  }
+  go.disabled = false; go.textContent = "Predict";
+});
+</script>
+</body>
+</html>
