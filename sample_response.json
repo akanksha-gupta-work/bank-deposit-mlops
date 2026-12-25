@@ -1,0 +1,56 @@
+{
+  "docker": [
+    {
+      "probability_yes": 0.9637,
+      "decision": "yes",
+      "threshold": 0.45
+    },
+    {
+      "probability_yes": 0.9607,
+      "decision": "yes",
+      "threshold": 0.45
+    },
+    {
+      "probability_yes": 0.451,
+      "decision": "yes",
+      "threshold": 0.45
+    },
+    {
+      "probability_yes": 0.309,
+      "decision": "no",
+      "threshold": 0.45
+    },
+    {
+      "probability_yes": 0.119,
+      "decision": "no",
+      "threshold": 0.45
+    }
+  ],
+  "kubernetes": [
+    {
+      "probability_yes": 0.9637,
+      "decision": "yes",
+      "threshold": 0.45
+    },
+    {
+      "probability_yes": 0.9607,
+      "decision": "yes",
+      "threshold": 0.45
+    },
+    {
+      "probability_yes": 0.451,
+      "decision": "yes",
+      "threshold": 0.45
+    },
+    {
+      "probability_yes": 0.309,
+      "decision": "no",
+      "threshold": 0.45
+    },
+    {
+      "probability_yes": 0.119,
+      "decision": "no",
+      "threshold": 0.45
+    }
+  ]
+}

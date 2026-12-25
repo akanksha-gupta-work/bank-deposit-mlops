@@ -1,0 +1,7 @@
+mlruns/
+mlartifacts/
+mlflow.db
+*.ipynb
+*.csv
+__pycache__/
+.ipynb_checkpoints/

@@ -1,0 +1,9 @@
+__pycache__/
+.pytest_cache/
+.ipynb_checkpoints/
+mlruns/
+mlflow.db
+*.mp4
+.Rhistory
+.env
+.vercel/
